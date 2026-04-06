@@ -101,8 +101,27 @@ async function fetchWithTimeout(url, ms = 4000) {
   }
 }
 
+const RAKUTEN_APP_ID = 'c2c0e622-f3ae-4c6f-8993-368c3561247a'
+
 export async function lookupBarcode(barcode) {
-  // 1. Open Food Facts（日本語名優先）
+  // 1. 楽天商品検索（日本製品に最も強い）
+  try {
+    const res = await fetchWithTimeout(
+      `https://app.rakuten.co.jp/services/api/IchibaItem/Search/20170706?format=json&keyword=${barcode}&applicationId=${RAKUTEN_APP_ID}&hits=1`
+    )
+    const data = await res.json()
+    if (data.Items?.length > 0) {
+      const item = data.Items[0].Item
+      return {
+        name: item.itemName || '',
+        maker: '',
+      }
+    }
+  } catch {
+    // タイムアウト・ネットワークエラーは次へ
+  }
+
+  // 2. Open Food Facts（日本語名優先）
   try {
     const res = await fetchWithTimeout(
       `https://world.openfoodfacts.org/api/v2/product/${barcode}?fields=product_name,product_name_ja,brands`
@@ -118,7 +137,7 @@ export async function lookupBarcode(barcode) {
     // タイムアウト・ネットワークエラーは次へ
   }
 
-  // 2. UPCitemdb（登録不要・無料100回/日）
+  // 3. UPCitemdb（登録不要・無料100回/日）
   try {
     const res = await fetchWithTimeout(
       `https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`
